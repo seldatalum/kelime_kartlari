@@ -1,4 +1,12 @@
+import '../models/activity.dart';
+import '../services/journal.dart';
+import "dart:async";
+
+import "../models/review.dart";
+import "study_screen.dart";
+
 import 'package:flutter/material.dart';
+
 import '../models/flashcard.dart';
 import '../services/flashcard_service.dart';
 import '../widgets/flashcard_widget.dart';
@@ -9,7 +17,12 @@ enum _ViewMode { grid, list }
 class FlashcardsTab extends StatefulWidget {
   final FlashcardService flashcardService;
 
-  const FlashcardsTab({super.key, required this.flashcardService});
+  final Journal journal;
+  const FlashcardsTab({
+    required this.journal,
+    super.key,
+    required this.flashcardService,
+  });
 
   @override
   State<FlashcardsTab> createState() => _FlashcardsTabState();
@@ -24,6 +37,7 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
 
   @override
   void dispose() {
+    timer.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -52,199 +66,267 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
         .toList();
   }
 
+  late final Timer timer;
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+  }
+
+  void start(List<Flashcard> cards) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => StudyScreen(
+          cards: cards.take(10).toList()..shuffle(),
+          save: (card, known) async {
+            await widget.flashcardService.review(card, known);
+            await widget.journal.add(card.word, known, review: true);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Flashcard>>(
-      stream: _cardsStream,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final allCards = snapshot.data ?? [];
-        final cards = _filter(allCards);
-
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: TextField(
-                controller: _searchController,
-                onChanged: (value) => setState(() => _query = value),
-                decoration: InputDecoration(
-                  hintText: 'Kelime veya anlam ara...',
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    size: 20,
-                    color: Color(0xFF9A9384),
-                  ),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(
-                            Icons.close,
-                            size: 18,
-                            color: Color(0xFF9A9384),
+    return ListenableBuilder(
+      listenable: widget.journal,
+      builder: (_, child) => StreamBuilder<List<Flashcard>>(
+        stream: _cardsStream,
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return const Center(
+              child: Text('Kartlar yüklenemedi. Bağlantını kontrol et.'),
+            );
+          }
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final all = snap.data!;
+          final cards = _filter(all);
+          final now = DateTime.now();
+          final due = dueCards(all, now);
+          final count =
+              (widget.journal.data.words(now)..addAll(
+                    all
+                        .where(
+                          (c) => DateUtils.isSameDay(
+                            now,
+                            DateTime.fromMillisecondsSinceEpoch(c.reviewedMs),
                           ),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _query = '');
-                          },
-                        ),
-                  filled: true,
-                  fillColor: const Color(0xFFF7F4E9),
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: 0,
-                    horizontal: 12,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD8CFB8)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD8CFB8)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFC9A227)),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Row(
-                children: [
-                  Text(
-                    _query.isEmpty
-                        ? '${allCards.length} kart'
-                        : '${cards.length} sonuç',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF6B6558),
+                        )
+                        .map((c) => normalize(c.word)),
+                  ))
+                  .length;
+          final grid = _mode == _ViewMode.grid;
+          final searching = _query.trim().isNotEmpty;
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (!searching) ...[
+                            Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xff103f36),
+                                borderRadius: BorderRadius.circular(26),
+                              ),
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              'GÜNLÜK HEDEF',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: 1.6,
+                                                color: Color(0xffbcefd3),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              '$count / 10 kelime',
+                                              style: const TextStyle(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                                letterSpacing: -0.6,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            LinearProgressIndicator(
+                                              value: (count / 10).clamp(
+                                                0.0,
+                                                1.0,
+                                              ),
+                                              backgroundColor: const Color(
+                                                0xff39675c,
+                                              ),
+                                              color: const Color(0xffffd55e),
+                                              minHeight: 8,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Transform.rotate(
+                                        angle: 0.09,
+                                        child: Image.asset(
+                                          'assets/icon/app_icon.png',
+                                          height: 78,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 18),
+                                  if (due.isEmpty)
+                                    Text(
+                                      all.isEmpty
+                                          ? 'Pratik sekmesinden bir deste seç veya kart ekle.'
+                                          : 'Şimdilik tüm kartlarını çalıştın.',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  else
+                                    FilledButton.icon(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xffffd55e,
+                                        ),
+                                        foregroundColor: const Color(
+                                          0xff153b32,
+                                        ),
+                                        minimumSize: const Size(0, 50),
+                                      ),
+                                      onPressed: () => start(due),
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                      ),
+                                      label: Text(
+                                        'Turu başlat · ${due.take(10).length} kart',
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
+                          TextField(
+                            controller: _searchController,
+                            onChanged: (v) => setState(() => _query = v),
+                            decoration: InputDecoration(
+                              hintText: 'Kelime veya anlam ara',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: _query.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Temizle',
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() => _query = '');
+                                      },
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Kelimelerim · ${cards.length}',
+                                  style: const TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                              ),
+                              for (final mode in _ViewMode.values)
+                                IconButton(
+                                  tooltip: mode == _ViewMode.grid
+                                      ? 'Kartlar'
+                                      : 'Liste',
+                                  onPressed: () => setState(() => _mode = mode),
+                                  color: _mode == mode
+                                      ? const Color(0xff09705a)
+                                      : const Color(0xff778882),
+                                  icon: Icon(
+                                    mode == _ViewMode.grid
+                                        ? Icons.grid_view_rounded
+                                        : Icons.view_list_rounded,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (searching && cards.isEmpty)
+                            const Text('Eşleşen kelime bulunamadı.'),
+                        ],
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  IconButton(
-                    icon: Icon(
-                      _mode == _ViewMode.grid
-                          ? Icons.view_list_rounded
-                          : Icons.grid_view_rounded,
-                      color: const Color(0xFF2C3E50),
-                    ),
-                    tooltip: _mode == _ViewMode.grid
-                        ? 'Liste görünümü'
-                        : 'Kart görünümü',
-                    onPressed: () {
-                      setState(() {
-                        _mode = _mode == _ViewMode.grid
-                            ? _ViewMode.list
-                            : _ViewMode.grid;
-                      });
-                    },
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+                    sliver: grid
+                        ? SliverGrid.builder(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount:
+                                      MediaQuery.sizeOf(context).width >= 650
+                                      ? 3
+                                      : 2,
+                                  mainAxisExtent: 188,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                ),
+                            itemCount: cards.length,
+                            itemBuilder: (_, i) => FlashcardWidget(
+                              key: ValueKey(cards[i].id),
+                              card: cards[i],
+                              onDelete: () => widget.flashcardService
+                                  .deleteCard(cards[i].id),
+                              onEdit: () => _openEdit(cards[i]),
+                            ),
+                          )
+                        : SliverList.separated(
+                            itemCount: cards.length,
+                            separatorBuilder: (_, i) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (_, i) => _WordListTile(
+                              key: ValueKey(cards[i].id),
+                              card: cards[i],
+                              onDelete: () => widget.flashcardService
+                                  .deleteCard(cards[i].id),
+                              onEdit: () => _openEdit(cards[i]),
+                            ),
+                          ),
                   ),
                 ],
               ),
             ),
-            Expanded(
-              child: allCards.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.style_outlined,
-                              size: 48,
-                              color: Color(0xFFD8CFB8),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Kartoteğin henüz boş',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'İlk kelimeni ekleyerek başla.',
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : cards.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.search_off_rounded,
-                              size: 44,
-                              color: Color(0xFFD8CFB8),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              '"$_query" için sonuç bulunamadı',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: Color(0xFF6B6558),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : _mode == _ViewMode.grid
-                  ? _buildGrid(cards)
-                  : _buildList(cards),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildGrid(List<Flashcard> cards) {
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        childAspectRatio: 0.72,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
+          );
+        },
       ),
-      itemCount: cards.length,
-      itemBuilder: (context, index) {
-        final card = cards[index];
-        return FlashcardWidget(
-          card: card,
-          onDelete: () => widget.flashcardService.deleteCard(card.id),
-          onEdit: () => _openEdit(card),
-        );
-      },
-    );
-  }
-
-  Widget _buildList(List<Flashcard> cards) {
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      itemCount: cards.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final card = cards[index];
-        return _WordListTile(
-          card: card,
-          onDelete: () => widget.flashcardService.deleteCard(card.id),
-          onEdit: () => _openEdit(card),
-        );
-      },
     );
   }
 }
@@ -255,6 +337,7 @@ class _WordListTile extends StatelessWidget {
   final VoidCallback onEdit;
 
   const _WordListTile({
+    super.key,
     required this.card,
     required this.onDelete,
     required this.onEdit,
@@ -264,7 +347,7 @@ class _WordListTile extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFFF7F4E9),
+        backgroundColor: const Color(0xFFFFFFFF),
         title: const Text('Kartı sil'),
         content: Text('"${card.word}" kartını silmek istediğine emin misin?'),
         actions: [
@@ -291,9 +374,9 @@ class _WordListTile extends StatelessWidget {
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFFF7F4E9),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFFD8CFB8)),
+          color: const Color(0xFFFFFFFF),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFDCE7E3)),
         ),
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
@@ -303,7 +386,7 @@ class _WordListTile extends StatelessWidget {
           ),
           subtitle: Text(
             card.meaning,
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B6558)),
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF546963)),
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -312,7 +395,7 @@ class _WordListTile extends StatelessWidget {
                 icon: const Icon(
                   Icons.edit_outlined,
                   size: 18,
-                  color: Color(0xFF2C3E50),
+                  color: Color(0xFF09705A),
                 ),
                 onPressed: onEdit,
               ),
@@ -335,7 +418,7 @@ class _WordListTile extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontStyle: FontStyle.italic,
-                    color: Color(0xFF4A4842),
+                    color: Color(0xFF354D48),
                   ),
                 ),
               ),

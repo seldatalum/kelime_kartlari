@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/general_note.dart';
 import '../services/general_note_service.dart';
 
@@ -51,7 +52,7 @@ class _AddNoteSheetState extends State<AddNoteSheet> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         decoration: const BoxDecoration(
-          color: Color(0xFFF7F4E9),
+          color: Color(0xFFFFFFFF),
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: Column(
@@ -77,7 +78,7 @@ class _AddNoteSheetState extends State<AddNoteSheet> {
             ElevatedButton(
               onPressed: _saving ? null : _save,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB33A3A),
+                backgroundColor: const Color(0xFF09705A),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),

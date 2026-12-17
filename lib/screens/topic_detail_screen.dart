@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/grammar_topic.dart';
 import '../services/topic_note_service.dart';
 
@@ -40,11 +41,11 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEFEBDD),
+      backgroundColor: const Color(0xFFF5F8F6),
       appBar: AppBar(
         title: Text(widget.topic.title),
-        backgroundColor: const Color(0xFFEFEBDD),
-        foregroundColor: const Color(0xFF2B2A28),
+        backgroundColor: const Color(0xFFF5F8F6),
+        foregroundColor: const Color(0xFF123D35),
         elevation: 0,
       ),
       body: ListView(
@@ -71,9 +72,9 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFFF7F4E9),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFFD8CFB8)),
+            color: const Color(0xFFFFFFFF),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFDCE7E3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -83,7 +84,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFFC9A227),
+                  color: Color(0xFF09705A),
                 ),
               ),
               const SizedBox(height: 8),
@@ -102,7 +103,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 child: ElevatedButton(
                   onPressed: _saving ? null : _saveNote,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2C3E50),
+                    backgroundColor: const Color(0xFF09705A),
                     foregroundColor: Colors.white,
                   ),
                   child: _saving
@@ -129,9 +130,9 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F4E9),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFD8CFB8)),
+        color: const Color(0xFFFFFFFF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDCE7E3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,7 +142,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF2B2A28),
+              color: Color(0xFF123D35),
             ),
           ),
           if (section.formula != null) ...[
@@ -149,7 +150,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFEFEBDD),
+                color: const Color(0xFFF5F8F6),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
@@ -157,7 +158,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 13,
-                  color: Color(0xFF2C3E50),
+                  color: Color(0xFF09705A),
                 ),
               ),
             ),
@@ -169,7 +170,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
               style: const TextStyle(
                 fontSize: 13.5,
                 height: 1.4,
-                color: Color(0xFF4A4842),
+                color: Color(0xFF354D48),
               ),
             ),
           ],
@@ -183,7 +184,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                   style: const TextStyle(
                     fontSize: 13,
                     fontStyle: FontStyle.italic,
-                    color: Color(0xFF4A4842),
+                    color: Color(0xFF354D48),
                   ),
                 ),
               ),
@@ -204,9 +205,9 @@ class _VerbTable extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F4E9),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFD8CFB8)),
+        color: const Color(0xFFFFFFFF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDCE7E3)),
       ),
       child: Column(
         children: [
@@ -242,7 +243,7 @@ class _VerbTable extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(color: Color(0xFFD8CFB8)),
+          const Divider(color: Color(0xFFDCE7E3)),
           ...entries.map(
             (v) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),

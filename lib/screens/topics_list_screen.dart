@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../data/grammar_topics.dart';
 import '../models/general_note.dart';
 import '../services/general_note_service.dart';
@@ -32,7 +33,7 @@ class TopicsListView extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFFC9A227),
+                color: Color(0xFF09705A),
               ),
             ),
             const Spacer(),
@@ -41,7 +42,7 @@ class TopicsListView extends StatelessWidget {
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Not Ekle'),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF2C3E50),
+                foregroundColor: const Color(0xFF09705A),
               ),
             ),
           ],
@@ -55,13 +56,13 @@ class TopicsListView extends StatelessWidget {
               return Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF7F4E9),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFD8CFB8)),
+                  color: const Color(0xFFFFFFFF),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFDCE7E3)),
                 ),
                 child: const Text(
                   'Henüz not eklemedin.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xFF6B6558)),
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF546963)),
                 ),
               );
             }
@@ -87,7 +88,7 @@ class TopicsListView extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
-            color: Color(0xFFC9A227),
+            color: Color(0xFF09705A),
           ),
         ),
         const SizedBox(height: 8),
@@ -95,7 +96,7 @@ class TopicsListView extends StatelessWidget {
           (topic) => Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: InkWell(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(16),
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -106,9 +107,9 @@ class TopicsListView extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF7F4E9),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFD8CFB8)),
+                  color: const Color(0xFFFFFFFF),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFDCE7E3)),
                   boxShadow: const [
                     BoxShadow(
                       color: Colors.black12,
@@ -138,7 +139,7 @@ class TopicsListView extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF2B2A28),
+                              color: Color(0xFF123D35),
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -146,7 +147,7 @@ class TopicsListView extends StatelessWidget {
                             topic.subtitle,
                             style: const TextStyle(
                               fontSize: 12.5,
-                              color: Color(0xFF6B6558),
+                              color: Color(0xFF546963),
                             ),
                           ),
                         ],
@@ -154,7 +155,7 @@ class TopicsListView extends StatelessWidget {
                     ),
                     const Icon(
                       Icons.chevron_right_rounded,
-                      color: Color(0xFFD8CFB8),
+                      color: Color(0xFFDCE7E3),
                     ),
                   ],
                 ),
@@ -183,9 +184,9 @@ class _NoteCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F4E9),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFD8CFB8)),
+        color: const Color(0xFFFFFFFF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDCE7E3)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,7 +197,7 @@ class _NoteCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: Color(0xFF2B2A28),
+                color: Color(0xFF123D35),
               ),
             ),
           ),
@@ -207,7 +208,7 @@ class _NoteCard extends StatelessWidget {
                 icon: const Icon(
                   Icons.edit_outlined,
                   size: 17,
-                  color: Color(0xFF2C3E50),
+                  color: Color(0xFF09705A),
                 ),
                 onPressed: onEdit,
                 padding: EdgeInsets.zero,

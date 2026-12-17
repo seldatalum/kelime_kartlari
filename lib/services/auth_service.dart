@@ -26,6 +26,29 @@ class AuthService {
     }
   }
 
+  Future<String?> resetPassword(String email) async {
+    try {
+      await _auth.setLanguageCode('tr');
+      await _auth.sendPasswordResetEmail(email: email.trim());
+      return null;
+    } on FirebaseAuthException catch (e) {
+      switch (e.code) {
+        case 'user-not-found':
+        case 'user-disabled':
+          return null;
+        case 'invalid-email':
+          return 'Geçerli bir e-posta adresi gir.';
+        case 'network-request-failed':
+          return 'İnternet bağlantını kontrol edip tekrar dene.';
+        case 'too-many-requests':
+        case 'quota-exceeded':
+          return 'Çok fazla istek gönderildi. Bir süre sonra tekrar dene.';
+        default:
+          return 'Bağlantı gönderilemedi. Lütfen daha sonra tekrar dene.';
+      }
+    }
+  }
+
   Future<void> signOut() => _auth.signOut();
 
   String _mapError(FirebaseAuthException e) {

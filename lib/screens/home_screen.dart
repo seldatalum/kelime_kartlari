@@ -1,4 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/journal.dart';
+import 'practice.dart';
+import 'stats.dart';
 import 'package:flutter/material.dart';
+
 import '../services/auth_service.dart';
 import '../services/flashcard_service.dart';
 import '../services/general_note_service.dart';
@@ -20,13 +25,20 @@ class _HomeScreenState extends State<HomeScreen> {
   final _flashcardService = FlashcardService();
   final _noteService = GeneralNoteService();
 
-  static const _titles = ['Kelime Kartlarım', 'Konu Hatırlama'];
+  late final journal = Journal(FirebaseAuth.instance.currentUser!.uid);
+  @override
+  void dispose() {
+    journal.dispose();
+    super.dispose();
+  }
+
+  static const _titles = ['Remlingo', 'Pratik', 'Dil bilgisi', 'Gelişim'];
 
   Future<void> _confirmSignOut() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFFF7F4E9),
+        backgroundColor: const Color(0xFFFFFFFF),
         title: const Text('Çıkış yap'),
         content: const Text('Hesabından çıkış yapmak istediğine emin misin?'),
         actions: [
@@ -54,28 +66,30 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_index]),
-        backgroundColor: const Color(0xFFEFEBDD),
-        foregroundColor: const Color(0xFF2B2A28),
+        backgroundColor: const Color(0xFFF5F8F6),
+        foregroundColor: const Color(0xFF123D35),
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout_rounded),
             tooltip: 'Çıkış yap',
             onPressed: _confirmSignOut,
           ),
         ],
       ),
-      backgroundColor: const Color(0xFFEFEBDD),
+      backgroundColor: const Color(0xFFF5F8F6),
       body: IndexedStack(
         index: _index,
         children: [
-          FlashcardsTab(flashcardService: _flashcardService),
+          FlashcardsTab(flashcardService: _flashcardService, journal: journal),
+          Practice(journal, _flashcardService),
           TopicsListView(noteService: _noteService),
+          Stats(journal),
         ],
       ),
       floatingActionButton: _index == 0
           ? FloatingActionButton.extended(
-              backgroundColor: const Color(0xFFB33A3A),
+              backgroundColor: const Color(0xFF09705A),
               onPressed: () {
                 showModalBottomSheet(
                   context: context,
@@ -91,8 +105,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(color: Colors.white),
               ),
             )
+          : _index != 2
+          ? null
           : FloatingActionButton.extended(
-              backgroundColor: const Color(0xFF2C3E50),
+              backgroundColor: const Color(0xFF09705A),
               onPressed: () {
                 showModalBottomSheet(
                   context: context,
@@ -110,18 +126,27 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        backgroundColor: const Color(0xFFF7F4E9),
-        indicatorColor: const Color(0xFFC9A227).withOpacity(0.25),
+        backgroundColor: const Color(0xFFFFFFFF),
+        indicatorColor: const Color(0xFFCAEFDA),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.style_outlined),
             selectedIcon: Icon(Icons.style),
-            label: 'Kartlarım',
+            label: 'Kartlar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bolt_outlined),
+            selectedIcon: Icon(Icons.bolt),
+            label: 'Pratik',
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book),
             label: 'Konular',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_rounded),
+            label: 'Gelişim',
           ),
         ],
       ),

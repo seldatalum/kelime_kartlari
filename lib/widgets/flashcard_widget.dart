@@ -1,13 +1,16 @@
+import 'speak.dart';
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../models/flashcard.dart';
 
 Future<bool> _confirmDelete(BuildContext context, String word) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xFFF7F4E9),
+      backgroundColor: const Color(0xFFFFFFFF),
       title: const Text('Kartı sil'),
       content: Text('"$word" kartını silmek istediğine emin misin?'),
       actions: [
@@ -96,60 +99,92 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     );
   }
 
-  BoxDecoration get _cardDecoration => BoxDecoration(
-    color: const Color(0xFFF7F4E9),
-    borderRadius: BorderRadius.circular(6),
-    border: Border.all(color: const Color(0xFFD8CFB8)),
-    boxShadow: const [
-      BoxShadow(color: Colors.black12, blurRadius: 5, offset: Offset(0, 2)),
-    ],
-  );
-
   Widget _buildFront() {
+    final card = widget.card;
+    final fresh = card.reviewedMs == 0;
+    final ready = card.dueMs <= DateTime.now().millisecondsSinceEpoch;
     return Container(
-      decoration: _cardDecoration,
-      child: Stack(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xffdce7e3)),
+      ),
+      child: Column(
         children: [
-          Positioned(
-            top: 2,
-            right: 2,
-            child: IconButton(
-              icon: const Icon(Icons.close, size: 14, color: Color(0xFFB33A3A)),
-              onPressed: () async {
-                if (await _confirmDelete(context, widget.card.word)) {
-                  widget.onDelete();
-                }
-              },
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-              splashRadius: 16,
-            ),
-          ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    widget.card.word,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2B2A28),
-                    ),
+          Row(
+            children: [
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  fresh
+                      ? 'YENİ'
+                      : ready
+                      ? 'TEKRAR'
+                      : card.stage == 0
+                      ? 'ZOR'
+                      : 'ÇALIŞILDI',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fresh
+                        ? const Color(0xff6554a3)
+                        : card.stage == 0
+                        ? const Color(0xff9a5000)
+                        : const Color(0xff09705a),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    letterSpacing: 1,
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'dokun',
-                    style: TextStyle(fontSize: 9, color: Color(0xFF9A9384)),
-                  ),
+                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Kart işlemleri',
+                icon: const Icon(Icons.more_horiz_rounded),
+                onSelected: (action) async {
+                  if (action == 'edit') {
+                    widget.onEdit();
+                    return;
+                  }
+                  if (await _confirmDelete(context, card.word) && mounted) {
+                    widget.onDelete();
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Düzenle')),
+                  PopupMenuItem(value: 'delete', child: Text('Sil')),
                 ],
               ),
+            ],
+          ),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  card.word,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: Color(0xff123d35),
+                  ),
+                ),
+              ),
             ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              Speak(card.word),
+              IconButton(
+                tooltip: 'Kartı çevir',
+                onPressed: _flip,
+                icon: const Icon(Icons.flip_rounded, color: Color(0xff09705a)),
+              ),
+            ],
           ),
         ],
       ),
@@ -158,85 +193,50 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
 
   Widget _buildBack() {
     return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: _cardDecoration,
+      decoration: BoxDecoration(
+        color: const Color(0xffd9f3e5),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'ANLAMI',
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFFC9A227),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            widget.card.meaning,
-            style: const TextStyle(fontSize: 11.5),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (widget.card.example.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            const Text(
-              'ÖRNEK',
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFC9A227),
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              '"${widget.card.example}"',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontStyle: FontStyle.italic,
-                color: Color(0xFF4A4842),
-              ),
-            ),
-          ],
-          const Spacer(),
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: _openGoogle,
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.open_in_new,
-                        size: 11,
-                        color: Color(0xFF2C3E50),
-                      ),
-                      SizedBox(width: 3),
-                      Flexible(
-                        child: Text(
-                          "Google'da ara",
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Color(0xFF2C3E50),
-                          ),
-                        ),
-                      ),
-                    ],
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  Text(
+                    widget.card.meaning,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.card.example,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              IconButton(
+                tooltip: "Google'da ara",
+                onPressed: _openGoogle,
+                icon: const Icon(Icons.open_in_new, size: 19),
               ),
               IconButton(
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 16,
-                  color: Color(0xFF2C3E50),
-                ),
+                tooltip: 'Düzenle',
                 onPressed: widget.onEdit,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                splashRadius: 16,
+                icon: const Icon(Icons.edit_outlined, size: 19),
               ),
             ],
           ),

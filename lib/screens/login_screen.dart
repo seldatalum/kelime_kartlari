@@ -1,4 +1,7 @@
+import '../models/reset_request.dart';
+import '../widgets/password_reset_sheet.dart';
 import 'package:flutter/material.dart';
+
 import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -13,8 +16,43 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isRegister = false;
+  bool hidden = true;
   bool _loading = false;
   String? _error;
+
+  late final _reset = ResetRequest(_authService.resetPassword);
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _forgot() async {
+    FocusScope.of(context).unfocus();
+    final previous = _reset.acceptedCount;
+    setState(() => _error = null);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => PasswordResetSheet(
+        email: _emailController.text.trim(),
+        request: _reset,
+      ),
+    );
+    if (!mounted) return;
+    if (_reset.acceptedEmail != null && _reset.acceptedCount != previous) {
+      _emailController.text = _reset.acceptedEmail!;
+      _passwordController.clear();
+      setState(() => hidden = true);
+    }
+  }
 
   Future<void> _submit() async {
     final email = _emailController.text.trim();
@@ -48,26 +86,23 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(
-                  Icons.menu_book_rounded,
-                  size: 56,
-                  color: Color(0xFF2C3E50),
-                ),
+                Image.asset('assets/icon/app_icon.png', height: 104),
                 const SizedBox(height: 12),
                 const Text(
-                  'Kelime Kartlarım',
+                  'Remlingo',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 24,
+                    fontSize: 34,
+                    letterSpacing: -1.4,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF2B2A28),
+                    color: Color(0xFF123D35),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   _isRegister ? 'Yeni hesap oluştur' : 'Hesabına giriş yap',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF6B6558)),
+                  style: const TextStyle(color: Color(0xFF546963)),
                 ),
                 const SizedBox(height: 28),
                 TextField(
@@ -81,21 +116,44 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 14),
                 TextField(
                   controller: _passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
+                  obscureText: hidden,
+                  onSubmitted: (_) {
+                    if (!_loading) _submit();
+                  },
+                  decoration: InputDecoration(
+                    suffixIcon: IconButton(
+                      tooltip: hidden ? 'Şifreyi göster' : 'Şifreyi gizle',
+                      onPressed: () => setState(() => hidden = !hidden),
+                      icon: Icon(
+                        hidden
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
                     labelText: 'Şifre',
                     border: OutlineInputBorder(),
                   ),
                 ),
+                if (!_isRegister)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _loading ? null : _forgot,
+                      child: const Text(
+                        'Şifremi unuttum',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: Colors.red)),
                 ],
                 const SizedBox(height: 20),
-                ElevatedButton(
+                FilledButton(
                   onPressed: _loading ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFB33A3A),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF09705A),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -112,7 +170,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 10),
                 TextButton(
-                  onPressed: () => setState(() => _isRegister = !_isRegister),
+                  onPressed: _loading
+                      ? null
+                      : () => setState(() {
+                          _isRegister = !_isRegister;
+                          _error = null;
+                        }),
                   child: Text(
                     _isRegister
                         ? 'Zaten hesabın var mı? Giriş yap'
