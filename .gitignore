@@ -43,3 +43,19 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase Configuration
+/lib/firebase_options.dart
+/firebase.json
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist
+/macos/Runner/GoogleService-Info.plist
+
+# Local configuration
+*.bak
+ios-debug.json
+.env
+.env.*
+*.p8
+*.pem
+*firebase-adminsdk*.json
