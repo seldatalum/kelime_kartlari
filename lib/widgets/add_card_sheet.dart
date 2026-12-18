@@ -53,10 +53,15 @@ class _AddCardSheetState extends State<AddCardSheet> {
       bool local = false;
       String? detail;
       try {
-        sentence = await generateExample(word, meaning, level);
+        sentence = await generateExample(
+          word,
+          meaning,
+          level,
+          widget.flashcardService.language,
+        );
       } catch (failure) {
         detail = explainFailure(failure);
-        final example = savedExample(word);
+        final example = savedExample(word, widget.flashcardService.language);
         if (example == null) rethrow;
         sentence = example;
         local = true;
@@ -74,7 +79,7 @@ class _AddCardSheetState extends State<AddCardSheet> {
                   Text('$detail\nAşağıdaki cümle hazır örneklerden alındı.'),
                 const SizedBox(height: 10),
                 Text(sentence),
-                Speak(sentence),
+                Speak(sentence, language: widget.flashcardService.language),
               ],
             ),
           ),
@@ -226,8 +231,8 @@ class _AddCardSheetState extends State<AddCardSheet> {
                   final c = found;
                   if (c != null) openExisting(c);
                 },
-                decoration: const InputDecoration(
-                  labelText: 'Kelime',
+                decoration: InputDecoration(
+                  labelText: '${widget.flashcardService.language.title} kelime',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -247,7 +252,7 @@ class _AddCardSheetState extends State<AddCardSheet> {
               TextField(
                 controller: _meaningController,
                 decoration: const InputDecoration(
-                  labelText: 'Anlamı',
+                  labelText: 'Türkçe anlamı',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -287,7 +292,7 @@ class _AddCardSheetState extends State<AddCardSheet> {
                 ],
               ),
               const Text(
-                'Üret dediğinde kelime, anlam ve seviye Gemini’ye gönderilir. Özel bilgi girme.',
+                'Üret dediğinde dil, kelime, anlam ve seviye Gemini’ye gönderilir. Özel bilgi girme.',
                 style: TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 12),
@@ -395,7 +400,7 @@ class _ExistingCardState extends State<ExistingCard> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Speak(c.word),
+                    Speak(c.word, language: c.language),
                     Text(
                       c.meaning,
                       textAlign: TextAlign.center,
@@ -411,7 +416,7 @@ class _ExistingCardState extends State<ExistingCard> {
                           fontSize: 16,
                         ),
                       ),
-                      Speak(c.example),
+                      Speak(c.example, language: c.language),
                     ],
                   ],
                 ),

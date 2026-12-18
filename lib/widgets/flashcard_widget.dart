@@ -1,3 +1,4 @@
+import '../data/visual.dart';
 import 'speak.dart';
 import 'dart:math';
 
@@ -161,7 +162,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Text(
-                  card.word,
+                  '${picture(card)} ${card.word}'.trim(),
                   textAlign: TextAlign.center,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
@@ -178,7 +179,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              Speak(card.word),
+              Speak(card.word, language: card.language),
               IconButton(
                 tooltip: 'Kartı çevir',
                 onPressed: _flip,

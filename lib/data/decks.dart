@@ -5,7 +5,7 @@ const levelNames = {
   'A2': 'Şehir ve seyahat',
   'B1': 'Okul ve iş',
   'B2': 'Fikirler ve kararlar',
-  'C1': 'Akademik İngilizce',
+  'C1': 'Akademik dil',
   'C2': 'İnce anlamlar',
 };
 

@@ -1,3 +1,5 @@
+import '../data/visual.dart';
+import '../models/daily.dart';
 import "../widgets/speak.dart";
 import 'package:flutter/material.dart';
 
@@ -6,8 +8,14 @@ import '../models/review.dart';
 
 class StudyScreen extends StatefulWidget {
   final List<Flashcard> cards;
+  final RoundKind kind;
   final Future<void> Function(Flashcard, bool) save;
-  const StudyScreen({super.key, required this.cards, required this.save});
+  const StudyScreen({
+    super.key,
+    this.kind = RoundKind.scheduled,
+    required this.cards,
+    required this.save,
+  });
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
@@ -36,6 +44,7 @@ class _StudyScreenState extends State<StudyScreen> {
           missed.add(
             Flashcard(
               id: card.id,
+              language: card.language,
               word: card.word,
               meaning: card.meaning,
               example: card.example,
@@ -57,7 +66,17 @@ class _StudyScreenState extends State<StudyScreen> {
     final done = index == deck.length;
     final card = done ? null : deck[index];
     return Scaffold(
-      appBar: AppBar(title: Text(done ? 'Tur özeti' : 'Kelime turu')),
+      appBar: AppBar(
+        title: Text(
+          done
+              ? 'Tur özeti'
+              : switch (widget.kind) {
+                  RoundKind.daily => 'Günün kelimeleri',
+                  RoundKind.retry => 'Tekrar gerekenler',
+                  RoundKind.scheduled => 'Planlı tekrar',
+                },
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -82,14 +101,20 @@ class _StudyScreenState extends State<StudyScreen> {
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: () => setState(() {
-                          deck = missed.toList()..shuffle();
-                          missed.clear();
-                          index = 0;
-                        }),
-                        child: const Text('Zorlandıklarımı tekrarla'),
-                      ),
+                      if (widget.kind == RoundKind.daily)
+                        const Text(
+                          'Bu kelimeleri Kartlar → Tekrar gerekenler bölümüne ekledik.',
+                          textAlign: TextAlign.center,
+                        )
+                      else
+                        FilledButton(
+                          onPressed: () => setState(() {
+                            deck = missed.toList()..shuffle();
+                            missed.clear();
+                            index = 0;
+                          }),
+                          child: const Text('Zorlandıklarımı tekrarla'),
+                        ),
                     ],
                     TextButton(
                       onPressed: () => Navigator.pop(context),
@@ -122,9 +147,9 @@ class _StudyScreenState extends State<StudyScreen> {
                       ),
                       child: Column(
                         children: [
-                          const Text(
-                            'İNGİLİZCE',
-                            style: TextStyle(
+                          Text(
+                            card.language.title,
+                            style: const TextStyle(
                               color: Color(0xff09705a),
                               letterSpacing: 2,
                               fontWeight: FontWeight.w700,
@@ -139,9 +164,14 @@ class _StudyScreenState extends State<StudyScreen> {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                          Speak(card.word),
+                          Speak(card.word, language: card.language),
                           if (revealed) ...[
                             const Divider(height: 44),
+                            if (picture(card).isNotEmpty)
+                              Text(
+                                picture(card),
+                                style: const TextStyle(fontSize: 46),
+                              ),
                             Text(
                               card.meaning,
                               textAlign: TextAlign.center,
@@ -151,7 +181,8 @@ class _StudyScreenState extends State<StudyScreen> {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            if (card.example.isNotEmpty) Speak(card.example),
+                            if (card.example.isNotEmpty)
+                              Speak(card.example, language: card.language),
                             if (card.example.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 16),
@@ -193,8 +224,10 @@ class _StudyScreenState extends State<StudyScreen> {
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => rate(false),
-                              child: const Text(
-                                'Tekrar\n10 dk',
+                              child: Text(
+                                widget.kind == RoundKind.scheduled
+                                    ? 'Tekrar\n10 dk'
+                                    : 'Bilemedim',
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -204,7 +237,9 @@ class _StudyScreenState extends State<StudyScreen> {
                             child: FilledButton(
                               onPressed: () => rate(true),
                               child: Text(
-                                'Bildim\n${intervals[card.stage.clamp(0, intervals.length - 1)]} gün',
+                                widget.kind != RoundKind.scheduled
+                                    ? 'Bildim'
+                                    : 'Bildim\n${intervals[card.stage.clamp(0, intervals.length - 1)]} gün',
                                 textAlign: TextAlign.center,
                               ),
                             ),

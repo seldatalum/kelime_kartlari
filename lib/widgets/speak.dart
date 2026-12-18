@@ -1,3 +1,4 @@
+import '../models/tongue.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +7,8 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 class Speak extends StatelessWidget {
   final String text;
-  const Speak(this.text, {super.key});
+  final Tongue language;
+  const Speak(this.text, {this.language = Tongue.en, super.key});
 
   static final _tts = FlutterTts();
   static int _request = 0;
@@ -27,7 +29,7 @@ class Speak extends StatelessWidget {
     debugPrint('[Remlingo TTS] Konuşma başladı.');
   }
 
-  static Future<void> _configure(String phrase, bool slow, int id) async {
+  Future<void> _configure(String phrase, bool slow, int id) async {
     final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     await _tts.stop();
     if (id != _request) return;
@@ -44,13 +46,13 @@ class Speak extends StatelessWidget {
         throw StateError('iOS ses oturumu açılamadı.');
       }
     }
-    var locale = 'en-US';
+    var locale = language.locale;
     if (await _tts.setLanguage(locale) == 0) {
-      locale = 'en-GB';
+      locale = language == Tongue.en ? 'en-GB' : language.name;
       if (await _tts.setLanguage(locale) == 0) {
         if (id == _request) {
           _report(
-            'İngilizce ses bulunamadı. Cihaza İngilizce konuşma sesi ekle.',
+            '${language.title} ses bulunamadı. Cihaza ${language.title} konuşma sesi ekle.',
           );
         }
         return;
@@ -65,7 +67,7 @@ class Speak extends StatelessWidget {
       _startTimer = Timer(const Duration(seconds: 6), () {
         if (id == _request) {
           _report(
-            'Konuşma başlamadı. İngilizce sesin yüklü olduğunu kontrol et.',
+            'Konuşma başlamadı. ${language.title} sesin yüklü olduğunu kontrol et.',
           );
         }
       });
@@ -86,7 +88,9 @@ class Speak extends StatelessWidget {
       _tts.setStartHandler(_onStart);
       _tts.setErrorHandler((error) {
         debugPrint('[Remlingo TTS] Motor hatası: $error');
-        _report('Ses motoru hata verdi. İngilizce ses ayarını kontrol et.');
+        _report(
+          'Ses motoru hata verdi. ${language.title} ses ayarını kontrol et.',
+        );
       });
       await _configure(phrase, slow, id).timeout(const Duration(seconds: 12));
     } catch (error) {

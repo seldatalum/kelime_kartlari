@@ -1,8 +1,12 @@
-import '../models/activity.dart';
+import '../data/visual.dart';
+import '../widgets/reminders.dart';
+import '../models/daily.dart';
+
 import '../services/journal.dart';
 import "dart:async";
 
-import "../models/review.dart";
+import '../data/languages.dart';
+import '../widgets/speak.dart';
 import "study_screen.dart";
 
 import 'package:flutter/material.dart';
@@ -18,8 +22,14 @@ class FlashcardsTab extends StatefulWidget {
   final FlashcardService flashcardService;
 
   final Journal journal;
+  final int dailyGoal;
+  final VoidCallback? openPack;
+  final String packLevel;
   const FlashcardsTab({
     required this.journal,
+    this.dailyGoal = 10,
+    this.openPack,
+    this.packLevel = 'A1',
     super.key,
     required this.flashcardService,
   });
@@ -73,19 +83,101 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
     timer = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
   }
 
-  void start(List<Flashcard> cards) {
+  void start(List<Flashcard> cards, RoundKind kind, List<Flashcard> own) {
+    final ids = own.map((c) => c.id).toSet();
     Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => StudyScreen(
-          cards: cards.take(10).toList()..shuffle(),
+          cards: cards.take(10).toList(),
+          kind: kind,
           save: (card, known) async {
-            await widget.flashcardService.review(card, known);
-            await widget.journal.add(card.word, known, review: true);
+            if (ids.contains(card.id)) {
+              await widget.flashcardService.review(card, known);
+            }
+            await widget.journal.add(
+              card.word,
+              known,
+              review: true,
+              kind: kind,
+            );
           },
         ),
       ),
     );
+  }
+
+  Future<void> showMissed(List<Flashcard> cards, List<Flashcard> own) async {
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * .63,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Tekrar gerekenler · ${cards.length}',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xff103f36),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Günlük turda ilk seferde bilemediğin kelimeler burada. Tekrarda “Bildim” dediğinde listeden çıkar.',
+                ),
+                Expanded(
+                  child: cards.isEmpty
+                      ? const Center(
+                          child: Text('Şimdilik tekrar gereken kelimen yok.'),
+                        )
+                      : ListView.builder(
+                          itemCount: cards.length,
+                          itemBuilder: (_, i) {
+                            final c = cards[i];
+                            return ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              leading: Speak(c.word, language: c.language),
+                              title: Text(
+                                c.word,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              children: [
+                                ListTile(
+                                  title: Text(c.meaning),
+                                  subtitle: c.example.isEmpty
+                                      ? null
+                                      : Text(c.example),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                ),
+                if (cards.isNotEmpty)
+                  FilledButton.icon(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    icon: const Icon(Icons.replay),
+                    label: Text(
+                      'Tekrarı başlat · ${cards.take(10).length} kelime',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted && go == true) start(cards, RoundKind.retry, own);
   }
 
   @override
@@ -106,19 +198,23 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
           final all = snap.data!;
           final cards = _filter(all);
           final now = DateTime.now();
-          final due = dueCards(all, now);
-          final count =
-              (widget.journal.data.words(now)..addAll(
-                    all
-                        .where(
-                          (c) => DateUtils.isSameDay(
-                            now,
-                            DateTime.fromMillisecondsSinceEpoch(c.reviewedMs),
-                          ),
-                        )
-                        .map((c) => normalize(c.word)),
-                  ))
-                  .length;
+          if (!widget.journal.loaded) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final plan = DailyPlan.build(
+            data: widget.journal.data,
+            own: all,
+            decks: {
+              ...packs(widget.flashcardService.language),
+              'Görsel': visuals(
+                widget.flashcardService.language,
+              ).values.expand((x) => x).toList(),
+            },
+            level: widget.packLevel,
+            goal: widget.dailyGoal,
+            now: now,
+          );
+          final count = plan.count;
           final grid = _mode == _ViewMode.grid;
           final searching = _query.trim().isNotEmpty;
           return Center(
@@ -151,9 +247,11 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            const Text(
-                                              'GÜNLÜK HEDEF',
-                                              style: TextStyle(
+                                            Text(
+                                              count >= widget.dailyGoal
+                                                  ? 'HEDEF TAMAM!'
+                                                  : 'GÜNLÜK HEDEF',
+                                              style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w800,
                                                 letterSpacing: 1.6,
@@ -162,7 +260,7 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
                                             ),
                                             const SizedBox(height: 6),
                                             Text(
-                                              '$count / 10 kelime',
+                                              '$count / ${widget.dailyGoal} kelime',
                                               style: const TextStyle(
                                                 fontSize: 24,
                                                 fontWeight: FontWeight.w800,
@@ -172,10 +270,8 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
                                             ),
                                             const SizedBox(height: 12),
                                             LinearProgressIndicator(
-                                              value: (count / 10).clamp(
-                                                0.0,
-                                                1.0,
-                                              ),
+                                              value: (count / widget.dailyGoal)
+                                                  .clamp(0.0, 1.0),
                                               backgroundColor: const Color(
                                                 0xff39675c,
                                               ),
@@ -198,11 +294,11 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
                                     ],
                                   ),
                                   const SizedBox(height: 18),
-                                  if (due.isEmpty)
+                                  if (plan.today.isEmpty)
                                     Text(
-                                      all.isEmpty
-                                          ? 'Pratik sekmesinden bir deste seç veya kart ekle.'
-                                          : 'Şimdilik tüm kartlarını çalıştın.',
+                                      count >= widget.dailyGoal
+                                          ? 'Bugünkü hedefin tamamlandı. Yarın yeni bir tur hazır olacak.'
+                                          : 'Bugün ve dün çalışmadığın başka kelime kalmadı. Yeni kart ekleyebilirsin.',
                                       style: const TextStyle(
                                         color: Colors.white,
                                       ),
@@ -218,17 +314,70 @@ class _FlashcardsTabState extends State<FlashcardsTab> {
                                         ),
                                         minimumSize: const Size(0, 50),
                                       ),
-                                      onPressed: () => start(due),
+                                      onPressed: () => start(
+                                        plan.today,
+                                        RoundKind.daily,
+                                        all,
+                                      ),
                                       icon: const Icon(
                                         Icons.play_arrow_rounded,
                                       ),
                                       label: Text(
-                                        'Turu başlat · ${due.take(10).length} kart',
+                                        'Günün turu · ${plan.today.length} kelime',
                                       ),
                                     ),
                                 ],
                               ),
                             ),
+                            const SizedBox(height: 12),
+                            Material(
+                              color: const Color(0xfffff0ce),
+                              borderRadius: BorderRadius.circular(20),
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                leading: const Icon(
+                                  Icons.replay_rounded,
+                                  color: Color(0xff885000),
+                                ),
+                                title: const Text(
+                                  'Tekrar gerekenler',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xff533607),
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${plan.missed.length} kelime • İlk denemede bilemediklerin',
+                                ),
+                                onTap: () => showMissed(plan.missed, all),
+                                trailing: const Icon(Icons.chevron_right),
+                              ),
+                            ),
+                            if (plan.scheduled.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: () => start(
+                                  plan.scheduled,
+                                  RoundKind.scheduled,
+                                  all,
+                                ),
+                                icon: const Icon(Icons.event_repeat),
+                                label: Text(
+                                  'Planlı tekrar · ${plan.scheduled.length} kart',
+                                ),
+                              ),
+                            if (all.isEmpty && widget.openPack != null)
+                              TextButton(
+                                onPressed: widget.openPack,
+                                child: Text('${widget.packLevel} destesini aç'),
+                              ),
+                            ReminderTile(
+                              journal: widget.journal,
+                              own: all,
+                              missed: plan.missed.length,
+                              language: widget.flashcardService.language,
+                            ),
+                            if (widget.journal.failed)
+                              const Text('İlerleme cihaza kaydedilemedi.'),
                             const SizedBox(height: 20),
                           ],
                           TextField(

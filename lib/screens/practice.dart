@@ -1,3 +1,7 @@
+import '../data/visual.dart';
+import '../models/recall.dart';
+import 'matching.dart';
+import '../data/languages.dart';
 import '../widgets/add_card_sheet.dart';
 import 'package:flutter/material.dart';
 import '../data/decks.dart';
@@ -85,7 +89,7 @@ class Practice extends StatelessWidget {
                     ),
                     SizedBox(height: 6),
                     Text(
-                      'Anlamını bul veya İngilizcesini yaz. Her turda en fazla 10 soru var.',
+                      'Test, yazma veya dinleme seç. Her turda en fazla 10 soru var.',
                       style: TextStyle(color: Color(0xffcef1df)),
                     ),
                   ],
@@ -105,12 +109,46 @@ class Practice extends StatelessWidget {
               );
             }
             if (!snap.hasData) return const LinearProgressIndicator();
-            if (snap.data!.isEmpty) return const SizedBox.shrink();
-            return tile(
-              '★',
-              'Kendi kartlarım',
-              snap.data!,
-              const Color(0xffffe399),
+            return ListenableBuilder(
+              listenable: journal,
+              builder: (context, _) {
+                final all = [
+                  ...snap.data!,
+                  ...packs(service.language).values.expand((x) => x),
+                  ...visuals(service.language).values.expand((x) => x),
+                ];
+                final hard = hardWords(journal.data, all);
+                return Column(
+                  children: [
+                    if (hard.isNotEmpty)
+                      tile(
+                        '↻',
+                        'Zorlandığım kelimeler',
+                        hard,
+                        const Color(0xffffe4d2),
+                      )
+                    else
+                      const Card(
+                        elevation: 0,
+                        color: Color(0xfffbead9),
+                        child: ListTile(
+                          leading: Icon(Icons.psychology_outlined),
+                          title: Text('Zorlandığım kelimeler'),
+                          subtitle: Text(
+                            'Son 6 denemede iki kez yanıldığın kelimeler burada toplanır. Peş peşe iki doğruyla listeden çıkar.',
+                          ),
+                        ),
+                      ),
+                    if (snap.data!.isNotEmpty)
+                      tile(
+                        '★',
+                        'Kendi kartlarım',
+                        snap.data!,
+                        const Color(0xffffe399),
+                      ),
+                  ],
+                );
+              },
             );
           },
         ),
@@ -121,7 +159,7 @@ class Practice extends StatelessWidget {
             style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
           ),
         ),
-        for (final e in decks.entries)
+        for (final e in packs(service.language).entries)
           tile(e.key, levelNames[e.key]!, e.value, switch (e.key[0]) {
             'A' => const Color(0xffcff3dc),
             'B' => const Color(0xffd8eaff),
@@ -130,6 +168,38 @@ class Practice extends StatelessWidget {
         const Text(
           'Seviye grupları çalışma önerisidir.',
           textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 22),
+        const Text(
+          'Görsel sözlük',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            color: ink,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${visuals(service.language).values.fold<int>(0, (s, c) => s + c.length)} kelime ve ifade • Konuya göre çalış',
+        ),
+        const SizedBox(height: 14),
+        for (final e in visuals(service.language).entries)
+          tile(picture(e.value.first), e.key, e.value, const Color(0xffe4f3e9)),
+        TextButton(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Unicode CLDR 47'),
+              content: const SingleChildScrollView(child: Text(unicodeNotice)),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Kapat'),
+                ),
+              ],
+            ),
+          ),
+          child: const Text('Görsel sözlük kaynak ve lisans bilgisi'),
         ),
       ],
     );
@@ -152,7 +222,8 @@ class DeckPage extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    void launch(bool writing) {
+    final gaps = cards.where((c) => gap(c) != null).toList();
+    void launch(bool writing, {bool listen = false}) {
       final pool = cards
           .where((c) => c.word.trim().isNotEmpty && c.meaning.trim().isNotEmpty)
           .toList();
@@ -172,7 +243,13 @@ class DeckPage extends StatelessWidget {
       Navigator.push(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => Quiz(round.take(10).toList(), pool, writing, journal),
+          builder: (_) => Quiz(
+            round.take(10).toList(),
+            pool,
+            writing,
+            journal,
+            listen: listen,
+          ),
         ),
       );
     }
@@ -197,11 +274,52 @@ class DeckPage extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: () => launch(true),
                     icon: const Icon(Icons.edit_outlined),
-                    label: const Text('İngilizcesini yaz'),
+                    label: Text('${service.language.title} yaz'),
                   ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => launch(false, listen: true),
+                    icon: const Icon(Icons.headphones_rounded),
+                    label: const Text('Dinle ve anlamını seç'),
+                  ),
+                  if (distinctPairs(cards).length >= 2) ...[
+                    const SizedBox(height: 10),
+                    FilledButton.tonalIcon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => MatchGame(cards, journal),
+                        ),
+                      ),
+                      icon: const Icon(Icons.extension_outlined),
+                      label: const Text('Kelime eşleştir'),
+                    ),
+                  ],
+                  if (gaps.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        gaps.shuffle();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => Quiz(
+                              gaps.take(10).toList(),
+                              gaps,
+                              true,
+                              journal,
+                              cloze: true,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.short_text),
+                      label: Text('Boşluk doldur · ${gaps.length} cümle'),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Text(
-                    '${cards.length} kelime • Örnek için karta dokun',
+                    '${cards.length} kelime • Ayrıntılar için dokun',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
@@ -213,9 +331,9 @@ class DeckPage extends StatelessWidget {
               elevation: 0,
               color: Colors.white,
               child: ExpansionTile(
-                leading: Speak(c.word),
+                leading: Speak(c.word, language: c.language),
                 title: Text(
-                  c.word,
+                  '${picture(c)} ${c.word}'.trim(),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(c.meaning),
@@ -223,7 +341,7 @@ class DeckPage extends StatelessWidget {
                   if (c.example.isNotEmpty)
                     ListTile(
                       title: Text(c.example),
-                      trailing: Speak(c.example),
+                      trailing: Speak(c.example, language: c.language),
                     ),
                   if (ready)
                     TextButton.icon(
@@ -266,9 +384,17 @@ class DeckPage extends StatelessWidget {
 
 class Quiz extends StatefulWidget {
   final List<Flashcard> round, pool;
-  final bool writing;
+  final bool writing, listen, cloze;
   final Journal journal;
-  const Quiz(this.round, this.pool, this.writing, this.journal, {super.key});
+  const Quiz(
+    this.round,
+    this.pool,
+    this.writing,
+    this.journal, {
+    this.listen = false,
+    this.cloze = false,
+    super.key,
+  });
   @override
   State<Quiz> createState() => _QuizState();
 }
@@ -321,7 +447,17 @@ class _QuizState extends State<Quiz> {
     final done = i == round.length;
     final answered = selected != null;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.writing ? 'Yazma' : 'Kelime testi')),
+      appBar: AppBar(
+        title: Text(
+          widget.cloze
+              ? 'Boşluk doldurma'
+              : widget.listen
+              ? 'Dinleme'
+              : widget.writing
+              ? 'Yazma'
+              : 'Kelime testi',
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -354,7 +490,7 @@ class _QuizState extends State<Quiz> {
                       ListTile(
                         title: Text(c.word),
                         subtitle: Text(c.meaning),
-                        trailing: Speak(c.word),
+                        trailing: Speak(c.word, language: c.language),
                       ),
                     if (missed.isNotEmpty)
                       FilledButton(
@@ -395,13 +531,23 @@ class _QuizState extends State<Quiz> {
                       child: Column(
                         children: [
                           Text(
-                            widget.writing
-                                ? 'İngilizcesini yaz'
+                            widget.cloze
+                                ? 'Eksik kelimeyi yaz • ${card.meaning}'
+                                : widget.writing
+                                ? '${card.language.title} yaz'
+                                : widget.listen
+                                ? 'Dinle ve anlamını seç'
                                 : 'Türkçe karşılığını seç',
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            widget.writing ? card.meaning : card.word,
+                            widget.cloze
+                                ? gap(card)!
+                                : widget.listen && !answered
+                                ? "🎧"
+                                : widget.writing
+                                ? card.meaning
+                                : card.word,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 28,
@@ -409,7 +555,13 @@ class _QuizState extends State<Quiz> {
                             ),
                             textAlign: TextAlign.center,
                           ),
-                          if (!widget.writing || answered) Speak(card.word),
+                          if (widget.listen && !answered)
+                            const Text(
+                              "Dinlemek için hoparlöre dokun",
+                              textAlign: TextAlign.center,
+                            ),
+                          if (!widget.writing || answered)
+                            Speak(card.word, language: card.language),
                         ],
                       ),
                     ),
@@ -421,9 +573,7 @@ class _QuizState extends State<Quiz> {
                         autocorrect: false,
                         enableSuggestions: false,
                         onSubmitted: submit,
-                        decoration: const InputDecoration(
-                          hintText: 'İngilizce kelime',
-                        ),
+                        decoration: const InputDecoration(hintText: 'Cevabın'),
                       ),
                       const SizedBox(height: 12),
                       if (!answered)
@@ -459,6 +609,12 @@ class _QuizState extends State<Quiz> {
                           ),
                         ),
                     if (answered) ...[
+                      if (picture(card).isNotEmpty)
+                        Text(
+                          picture(card),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 42),
+                        ),
                       Text(
                         right
                             ? 'Doğru!  +10 XP'
@@ -473,7 +629,10 @@ class _QuizState extends State<Quiz> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(card.example),
-                          trailing: Speak(card.example),
+                          trailing: Speak(
+                            card.example,
+                            language: card.language,
+                          ),
                         ),
                       const SizedBox(height: 12),
                       FilledButton(

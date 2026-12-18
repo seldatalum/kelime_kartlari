@@ -1,8 +1,11 @@
+import '../models/tongue.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/general_note.dart';
 
 class GeneralNoteService {
+  final Tongue language;
+  GeneralNoteService([this.language = Tongue.en]);
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   String? get _uid => FirebaseAuth.instance.currentUser?.uid;
@@ -16,6 +19,7 @@ class GeneralNoteService {
         .snapshots()
         .map(
           (snap) => snap.docs
+              .where((doc) => language.owns(doc.data()))
               .map((doc) => GeneralNote.fromMap(doc.id, doc.data()))
               .toList(),
         );
@@ -23,6 +27,7 @@ class GeneralNoteService {
 
   Future<void> addNote(String text) async {
     await _collection.add({
+      'language': language.name,
       'text': text,
       'createdAt': FieldValue.serverTimestamp(),
     });

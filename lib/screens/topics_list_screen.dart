@@ -1,3 +1,5 @@
+import '../models/tongue.dart';
+import '../data/mini_topics.dart';
 import 'package:flutter/material.dart';
 
 import '../data/grammar_topics.dart';
@@ -92,77 +94,80 @@ class TopicsListView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        ...grammarTopics.map(
-          (topic) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => TopicDetailScreen(topic: topic),
-                  ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFFFFF),
+        ...(noteService.language == Tongue.en
+                ? grammarTopics
+                : miniTopics(noteService.language))
+            .map(
+              (topic) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFDCE7E3)),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 4,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: topic.accent.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => TopicDetailScreen(topic: topic),
                       ),
-                      child: Icon(topic.icon, color: topic.accent),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFFFF),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFDCE7E3)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black12,
+                          blurRadius: 4,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            topic.title,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF123D35),
-                            ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: topic.accent.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            topic.subtitle,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: Color(0xFF546963),
-                            ),
+                          child: Icon(topic.icon, color: topic.accent),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                topic.title,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF123D35),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                topic.subtitle,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFF546963),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Color(0xFFDCE7E3),
+                        ),
+                      ],
                     ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Color(0xFFDCE7E3),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
       ],
     );
   }

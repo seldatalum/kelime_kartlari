@@ -1,3 +1,4 @@
+import '../models/tongue.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/card_lookup.dart';
@@ -10,6 +11,8 @@ class DuplicateWord implements Exception {
 }
 
 class FlashcardService {
+  final Tongue language;
+  FlashcardService([this.language = Tongue.en]);
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final String _uid = FirebaseAuth.instance.currentUser!.uid;
   bool _synced = false;
@@ -17,12 +20,17 @@ class FlashcardService {
   CollectionReference<Map<String, dynamic>> get _collection =>
       _db.collection('users').doc(_uid).collection('flashcards');
 
+  // Older English documents have no language field.
+  Query<Map<String, dynamic>> get _query => language == Tongue.en
+      ? _collection
+      : _collection.where('language', isEqualTo: language.name);
   Flashcard? existing(String word, {String? exceptId}) =>
       matchWord(_latest, word, exceptId: exceptId);
 
   Stream<List<Flashcard>> watchCards() {
-    return _collection.snapshots(includeMetadataChanges: true).map((snap) {
+    return _query.snapshots(includeMetadataChanges: true).map((snap) {
       final list = snap.docs
+          .where((doc) => language.owns(doc.data()))
           .map((doc) => Flashcard.fromMap(doc.id, doc.data()))
           .toList();
       list.sort((a, b) => a.word.toLowerCase().compareTo(b.word.toLowerCase()));
@@ -48,16 +56,17 @@ class FlashcardService {
     String? id,
   }) async {
     final collection = _collection;
-    final target = collection.doc(wordId(word));
+    final target = collection.doc(language.document(wordId(word)));
     // Earlier releases used random IDs or pack IDs. Check those too.
     final cards = _synced
         ? _latest
-        : (await collection.get(
-            const GetOptions(source: Source.server),
-          )).docs.map((d) => Flashcard.fromMap(d.id, d.data()));
+        : (await _query.get(const GetOptions(source: Source.server))).docs
+              .where((d) => language.owns(d.data()))
+              .map((d) => Flashcard.fromMap(d.id, d.data()));
     final other = matchWord(cards, word, exceptId: id);
     if (other != null) throw DuplicateWord(other);
     final fields = {
+      'language': language.name,
       'word': word.trim(),
       'meaning': meaning.trim(),
       'example': example.trim(),
@@ -65,7 +74,7 @@ class FlashcardService {
     final collision = await _db.runTransaction<Flashcard?>((tx) async {
       final prior = id == null ? null : collection.doc(id);
       final current = prior == null ? null : (await tx.get(prior)).data();
-      if (prior != null && current == null) {
+      if (prior != null && (current == null || !language.owns(current))) {
         throw StateError('Kart artık mevcut değil.');
       }
       if (prior != null &&
